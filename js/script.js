@@ -323,156 +323,49 @@
   });
 
   /* ------------------------------------------------------------------------
-     6. Background Wedding Music (Autoplay + Mobile First-Interaction Fallback)
-     Attempts immediate autoplay of audio/wedding-song.mp3 on load, and if a
-     mobile browser blocks unmuted autoplay, starts on the first tap/gesture.
+     6. Continuous Background Wedding Music (Autoplay on Open, No Pause)
+     Plays audio/wedding-song.mp3 immediately on website open and ensures
+     playback begins on first gesture if blocked by browser autoplay policy.
      ------------------------------------------------------------------------ */
   const weddingAudio = document.getElementById('weddingAudio');
-  const navMusicBtn = document.getElementById('navMusicBtn');
-  const floatingMusicBtn = document.getElementById('floatingMusicBtn');
-
-  let isPlaying = false;
-  let userPaused = false;
-  let fadeTimer = null;
-
-  function fadeVolumeTo(targetVolume, durationMs, onComplete) {
-    if (!weddingAudio) return;
-    if (fadeTimer) window.clearInterval(fadeTimer);
-
-    const startVolume = weddingAudio.volume;
-    const steps = 15;
-    const stepTime = Math.max(15, Math.floor(durationMs / steps));
-    let currentStep = 0;
-
-    fadeTimer = window.setInterval(() => {
-      currentStep += 1;
-      const progress = Math.min(1, currentStep / steps);
-      weddingAudio.volume = Math.max(0, Math.min(1, startVolume + (targetVolume - startVolume) * progress));
-      if (progress >= 1) {
-        window.clearInterval(fadeTimer);
-        fadeTimer = null;
-        if (typeof onComplete === 'function') onComplete();
-      }
-    }, stepTime);
-  }
 
   function removeAutoplayUnlockListeners() {
-    document.removeEventListener('pointerdown', handleFirstInteraction, true);
-    document.removeEventListener('touchstart', handleFirstInteraction, true);
-    document.removeEventListener('click', handleFirstInteraction, true);
-    document.removeEventListener('keydown', handleFirstInteraction, true);
+    document.removeEventListener('pointerdown', attemptContinuousPlay, true);
+    document.removeEventListener('touchstart', attemptContinuousPlay, true);
+    document.removeEventListener('click', attemptContinuousPlay, true);
+    document.removeEventListener('scroll', attemptContinuousPlay, true);
+    document.removeEventListener('keydown', attemptContinuousPlay, true);
   }
 
-  function startWeddingMusic(isAutoAttempt) {
+  function attemptContinuousPlay() {
     if (!weddingAudio) return;
-    if (isAutoAttempt && userPaused) return;
-
-    weddingAudio.volume = isAutoAttempt ? 0.85 : 0.05;
+    weddingAudio.volume = 0.85;
     const playPromise = weddingAudio.play();
     if (playPromise && typeof playPromise.then === 'function') {
       playPromise
         .then(() => {
-          isPlaying = true;
-          syncMusicButtons();
           removeAutoplayUnlockListeners();
-          if (!isAutoAttempt) {
-            fadeVolumeTo(0.85, 700);
-          }
         })
         .catch(() => {
-          isPlaying = false;
-          syncMusicButtons();
+          // Will retry automatically on first visitor interaction if browser blocks unmuted autoplay
         });
-    } else {
-      isPlaying = true;
-      syncMusicButtons();
+    } else if (!weddingAudio.paused) {
       removeAutoplayUnlockListeners();
-      if (!isAutoAttempt) {
-        fadeVolumeTo(0.85, 700);
-      }
-    }
-  }
-
-  function stopWeddingMusic() {
-    if (!weddingAudio) return;
-    userPaused = true;
-    removeAutoplayUnlockListeners();
-    fadeVolumeTo(0, 350, () => {
-      weddingAudio.pause();
-      isPlaying = false;
-      syncMusicButtons();
-    });
-  }
-
-  function syncMusicButtons() {
-    if (navMusicBtn) {
-      navMusicBtn.classList.toggle('is-playing', isPlaying);
-      navMusicBtn.setAttribute('aria-pressed', String(isPlaying));
-      navMusicBtn.setAttribute('aria-label', isPlaying ? 'Pause wedding music' : 'Play wedding music');
-      const label = navMusicBtn.querySelector('.music-label');
-      if (label) label.textContent = isPlaying ? 'Pause' : 'Music';
-    }
-    if (floatingMusicBtn) {
-      floatingMusicBtn.classList.toggle('is-playing', isPlaying);
-      floatingMusicBtn.setAttribute('aria-pressed', String(isPlaying));
-      floatingMusicBtn.setAttribute('aria-label', isPlaying ? 'Pause wedding music' : 'Play wedding music');
-      floatingMusicBtn.innerHTML = isPlaying
-        ? '<i class="bi bi-pause-fill" aria-hidden="true"></i>'
-        : '<i class="bi bi-play-fill" aria-hidden="true"></i>';
-    }
-  }
-
-  function toggleMusic() {
-    if (!weddingAudio) return;
-    if (isPlaying && !weddingAudio.paused) {
-      stopWeddingMusic();
-    } else {
-      userPaused = false;
-      startWeddingMusic(false);
-    }
-  }
-
-  function handleFirstInteraction(e) {
-    if (userPaused) {
-      removeAutoplayUnlockListeners();
-      return;
-    }
-    // Let dedicated Play/Pause buttons handle their own click without double-toggling
-    if (
-      (navMusicBtn && navMusicBtn.contains(e.target)) ||
-      (floatingMusicBtn && floatingMusicBtn.contains(e.target))
-    ) {
-      return;
-    }
-    if (weddingAudio && weddingAudio.paused) {
-      startWeddingMusic(true);
     }
   }
 
   if (weddingAudio) {
-    weddingAudio.addEventListener('play', () => {
-      isPlaying = true;
-      syncMusicButtons();
-      removeAutoplayUnlockListeners();
-    });
-    weddingAudio.addEventListener('pause', () => {
-      isPlaying = false;
-      syncMusicButtons();
+    weddingAudio.addEventListener('play', removeAutoplayUnlockListeners);
+    weddingAudio.addEventListener('canplay', () => {
+      if (weddingAudio.paused) attemptContinuousPlay();
     });
 
-    // Attempt autoplay immediately on load; attach first-gesture fallback if blocked by browser
-    if (!weddingAudio.paused) {
-      isPlaying = true;
-      syncMusicButtons();
-    } else {
-      startWeddingMusic(true);
-      document.addEventListener('pointerdown', handleFirstInteraction, { capture: true, passive: true });
-      document.addEventListener('touchstart', handleFirstInteraction, { capture: true, passive: true });
-      document.addEventListener('click', handleFirstInteraction, { capture: true });
-      document.addEventListener('keydown', handleFirstInteraction, { capture: true });
-    }
+    document.addEventListener('pointerdown', attemptContinuousPlay, { capture: true, passive: true });
+    document.addEventListener('touchstart', attemptContinuousPlay, { capture: true, passive: true });
+    document.addEventListener('click', attemptContinuousPlay, { capture: true });
+    document.addEventListener('scroll', attemptContinuousPlay, { capture: true, passive: true });
+    document.addEventListener('keydown', attemptContinuousPlay, { capture: true });
+
+    attemptContinuousPlay();
   }
-
-  if (navMusicBtn) navMusicBtn.addEventListener('click', toggleMusic);
-  if (floatingMusicBtn) floatingMusicBtn.addEventListener('click', toggleMusic);
 })();
