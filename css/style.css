@@ -652,18 +652,20 @@ h1, h2, h3, h4, .font-heading {
 
 /* ==========================================================================
    COUPLE PHOTO GALLERY
-   1-col below 375px, 2-col 375px-991px, 4-col 992px+
+   1-col on mobile, balanced 4/8 editorial grid on md+ matching photo ratios
    ========================================================================== */
-@media (min-width: 375px) and (max-width: 575.98px) {
-  .gallery-col {
-    flex: 0 0 auto;
-    width: 50%;
-  }
+.gallery-grid {
+  max-width: 1080px;
+  margin-left: auto;
+  margin-right: auto;
 }
 
 .gallery-frame {
   margin: 0;
   padding: 8px;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
   border-radius: 18px;
   background: var(--white);
   border: 1.5px solid rgba(200, 164, 93, 0.55);
@@ -682,10 +684,19 @@ h1, h2, h3, h4, .font-heading {
 
 .gallery-img-wrap {
   position: relative;
+  flex: 1 1 auto;
   aspect-ratio: 4 / 5;
   border-radius: 12px;
   overflow: hidden;
   background: var(--maroon-dark);
+}
+
+.gallery-img-portrait {
+  aspect-ratio: 3 / 4;
+}
+
+.gallery-img-landscape {
+  aspect-ratio: 3 / 2;
 }
 
 .gallery-img-wrap img {
@@ -695,6 +706,10 @@ h1, h2, h3, h4, .font-heading {
   object-position: center 20%;
   transition: transform 0.65s cubic-bezier(0.22, 1, 0.36, 1);
   display: block;
+}
+
+.gallery-img-wrap img.gallery-img-lower {
+  object-position: center 85%;
 }
 
 .gallery-frame:hover img {
